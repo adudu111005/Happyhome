@@ -24,7 +24,17 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $ketQua = trim($_POST["ket_qua"] ?? "");
     $allowed = ["ChoXuLy", "DangXuLy", "HoanThanh"];
 
-    if (!in_array($trangThai, $allowed, true)) {
+    $stmt = $conn->prepare("SELECT TrangThai, DaXacNhan FROM congviec WHERE MaCongViec = ? AND MaNhanVien = ?");
+    $stmt->bind_param("ii", $maCongViec, $maNhanVien);
+    $stmt->execute();
+    $hienTai = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    if (!$hienTai) {
+        $error = "Công việc không thuộc quyền phụ trách của bạn.";
+    } elseif ($hienTai["TrangThai"] === "DaHuy" || ($hienTai["TrangThai"] === "HoanThanh" && (int) $hienTai["DaXacNhan"] === 1)) {
+        $error = "Công việc đã được quản lý xác nhận hoặc đã hủy nên không thể cập nhật.";
+    } elseif (!in_array($trangThai, $allowed, true)) {
         $error = "Trạng thái không hợp lệ.";
     } elseif ($trangThai === "HoanThanh" && $ketQua === "") {
         $error = "Vui lòng nhập kết quả thực hiện trước khi hoàn thành.";
@@ -95,6 +105,13 @@ hienThiKhungNhanVien("Chi tiết công việc", "tasks");
 
     <div class="panel">
         <h3>Cập nhật công việc</h3>
+        <?php if (!empty($task["NhanXetQuanLy"])): ?>
+            <div class="notice <?php echo $task["TrangThai"] === "DangXuLy" ? "error" : "success"; ?>" style="margin-top:12px"><strong>Nhận xét của quản lý:</strong><br><?php echo nl2br(htmlspecialchars($task["NhanXetQuanLy"])); ?></div>
+        <?php endif; ?>
+        <?php if ($task["TrangThai"] === "DaHuy" || ((int) $task["DaXacNhan"] === 1)): ?>
+            <p style="margin-top:12px;color:#64748b">Công việc đã được quản lý <?php echo $task["TrangThai"] === "DaHuy" ? "hủy" : "xác nhận hoàn thành"; ?>, không thể chỉnh sửa.</p>
+        <?php else: ?>
+        <?php if ($task["TrangThai"] === "HoanThanh"): ?><p style="margin-top:12px;color:#a35f00">Đã báo hoàn thành - đang chờ quản lý xác nhận.</p><?php endif; ?>
         <form method="post" style="margin-top:16px">
             <div class="form-group">
                 <label for="trang_thai">Trạng thái</label>
@@ -114,6 +131,7 @@ hienThiKhungNhanVien("Chi tiết công việc", "tasks");
             </div>
             <button class="btn" type="submit">Lưu cập nhật</button>
         </form>
+        <?php endif; ?>
     </div>
 </div>
 <script>

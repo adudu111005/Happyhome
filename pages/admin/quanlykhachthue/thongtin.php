@@ -140,8 +140,8 @@ if ($isPost && in_array($action, array('create', 'edit'), true)) {
         $errors[] = 'Số điện thoại phải gồm 10 đến 15 chữ số.';
     }
     if ($formValues['TenDangNhap'] !== '' &&
-        !preg_match('/^[A-Za-z0-9_.-]{3,50}$/', $formValues['TenDangNhap'])) {
-        $errors[] = 'Tên đăng nhập phải dài 3 đến 50 ký tự, chỉ gồm chữ, số, dấu chấm, gạch dưới hoặc gạch ngang.';
+        !preg_match('/^[A-Za-z0-9_.@+-]{3,50}$/', $formValues['TenDangNhap'])) {
+        $errors[] = 'Tên đăng nhập phải dài 3 đến 50 ký tự, chỉ gồm chữ, số, dấu chấm, gạch dưới, gạch ngang hoặc @.';
     }
     if ($action === 'create') {
         if (strlen($password) < 8) {

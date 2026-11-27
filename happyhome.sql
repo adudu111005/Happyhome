@@ -7,6 +7,9 @@
 -- Phiên bản máy phục vụ: 8.4.7
 -- Phiên bản PHP: 8.2.12
 
+CREATE DATABASE IF NOT EXISTS `happyhome` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE `happyhome`;
+
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;
 SET time_zone = "+00:00";
@@ -36,7 +39,14 @@ CREATE TABLE `congviec` (
   `NgayGiao` datetime DEFAULT CURRENT_TIMESTAMP,
   `HanHoanThanh` datetime DEFAULT NULL,
   `NgayHoanThanh` datetime DEFAULT NULL,
-  `TrangThai` enum('ChoXuLy','DangXuLy','HoanThanh','DaHuy') COLLATE utf8mb4_unicode_ci DEFAULT 'ChoXuLy'
+  `TrangThai` enum('ChoXuLy','DangXuLy','HoanThanh','DaHuy') COLLATE utf8mb4_unicode_ci DEFAULT 'ChoXuLy',
+  `GhiChu` text COLLATE utf8mb4_unicode_ci,
+  `KetQua` text COLLATE utf8mb4_unicode_ci,
+  `MucDoUuTien` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `DaXacNhan` tinyint(1) NOT NULL DEFAULT '0',
+  `NgayXacNhan` datetime DEFAULT NULL,
+  `NhanXetQuanLy` text COLLATE utf8mb4_unicode_ci,
+  `MaKienNghi` int DEFAULT NULL
 ) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
@@ -50,7 +60,9 @@ CREATE TABLE `danhgia` (
   `MaKhachThue` int NOT NULL,
   `SoSao` int NOT NULL,
   `NoiDung` text COLLATE utf8mb4_unicode_ci,
-  `NgayDanhGia` datetime DEFAULT CURRENT_TIMESTAMP
+  `NgayDanhGia` datetime DEFAULT CURRENT_TIMESTAMP,
+  `MaPhong` int DEFAULT NULL,
+  `LoaiDanhGia` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'DichVu'
 ) ;
 
 -- --------------------------------------------------------
@@ -102,7 +114,8 @@ CREATE TABLE `khachthue` (
   `HoTen` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
   `NgaySinh` date DEFAULT NULL,
   `CCCD` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `DiaChi` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL
+  `DiaChi` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `SoDienThoai` varchar(15) COLLATE utf8mb4_unicode_ci DEFAULT NULL
 ) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
@@ -119,7 +132,13 @@ CREATE TABLE `kiennghi` (
   `NgayGui` datetime DEFAULT CURRENT_TIMESTAMP,
   `PhanHoi` text COLLATE utf8mb4_unicode_ci,
   `NgayPhanHoi` datetime DEFAULT NULL,
-  `TrangThai` enum('ChoXuLy','DangXuLy','DaXuLy','TuChoi') COLLATE utf8mb4_unicode_ci DEFAULT 'ChoXuLy'
+  `TrangThai` enum('ChoXuLy','DangXuLy','DaXuLy','TuChoi') COLLATE utf8mb4_unicode_ci DEFAULT 'ChoXuLy',
+  `Loai` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'KienNghi',
+  `MaPhong` int DEFAULT NULL,
+  `HinhAnh` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `MaNhanVien` int DEFAULT NULL,
+  `MaCongViec` int DEFAULT NULL,
+  `NgayTiepNhan` datetime DEFAULT NULL
 ) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
@@ -149,7 +168,7 @@ CREATE TABLE `phong` (
   `DienTich` decimal(6,2) DEFAULT NULL,
   `GiaThue` decimal(15,2) NOT NULL,
   `MoTa` text COLLATE utf8mb4_unicode_ci,
-  `TrangThai` enum('Trong','DaCoNguoiO','DangDonDep','DangSuaChua') COLLATE utf8mb4_unicode_ci DEFAULT 'Trong'
+  `TrangThai` enum('Trong','DaCoNguoiO','DangDonDep','DangSuaChua','NgungChoThue') COLLATE utf8mb4_unicode_ci DEFAULT 'Trong'
 ) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
@@ -166,7 +185,8 @@ CREATE TABLE `taikhoan` (
   `SoDienThoai` varchar(15) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `VaiTro` enum('Admin','QuanLy','NhanVien','KhachThue') COLLATE utf8mb4_unicode_ci NOT NULL,
   `TrangThai` enum('HoatDong','Khoa') COLLATE utf8mb4_unicode_ci DEFAULT 'HoatDong',
-  `NgayTao` datetime DEFAULT CURRENT_TIMESTAMP
+  `NgayTao` datetime DEFAULT CURRENT_TIMESTAMP,
+  `MaKhachThue` int DEFAULT NULL
 ) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
@@ -174,7 +194,7 @@ CREATE TABLE `taikhoan` (
 --
 
 INSERT INTO `taikhoan` (`MaTaiKhoan`, `TenDangNhap`, `MatKhau`, `Email`, `SoDienThoai`, `VaiTro`, `TrangThai`, `NgayTao`) VALUES
-(1, 'admin', 'CHUOI_MA_HOA', 'admin@happyhome.com', NULL, 'QuanLy', 'HoatDong', '2026-11-11 02:33:41'),
+(1, 'admin', '$2y$10$lQ6FxUsF1uOicb9LzjVEleEn5V2UnZigodp6y.BYoqBuodoq6ywp.', 'admin@happyhome.com', NULL, 'QuanLy', 'HoatDong', '2026-11-11 02:33:41'),
 (2, 'kha', '$2y$10$o4S.JGKmeg4ZZVNM.VRmv.LMIL6tcVUB7IfO7NmWKiYyAT5.fX1Cm', 'akhan@happyhome.com', NULL, 'QuanLy', 'HoatDong', '2026-11-11 03:03:03');
 
 -- --------------------------------------------------------
@@ -189,7 +209,12 @@ CREATE TABLE `thanhtoan` (
   `SoTien` decimal(15,2) NOT NULL,
   `NgayThanhToan` datetime DEFAULT CURRENT_TIMESTAMP,
   `PhuongThuc` enum('TienMat','ChuyenKhoan') COLLATE utf8mb4_unicode_ci NOT NULL,
-  `GhiChu` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL
+  `GhiChu` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `TrangThai` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'DaXacNhan',
+  `MaNguoiXacNhan` int DEFAULT NULL,
+  `NgayXacNhan` datetime DEFAULT NULL,
+  `LyDoTuChoi` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `NguoiGui` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'QuanLy'
 ) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
@@ -364,6 +389,32 @@ ALTER TABLE `thanhtoan`
 --
 ALTER TABLE `thuchi`
   MODIFY `MaThuChi` int NOT NULL AUTO_INCREMENT;
+
+-- ============================================================
+-- DỮ LIỆU MẪU (tuỳ chọn) - mật khẩu các tài khoản mẫu: MatKhauMoi123
+-- Nhân viên: nv_kythuat, nv_vesinh | Khách thuê: khach_an, khach_binh
+-- Muốn bỏ dữ liệu mẫu: xoá từ dòng này đến trước lệnh COMMIT.
+-- ============================================================
+INSERT INTO taikhoan (TenDangNhap, MatKhau, Email, SoDienThoai, VaiTro, TrangThai) VALUES
+('nv_kythuat', '$2y$10$LdErqTs2QuVQnKvA27VpoOzlZPP0xiehBeln6eIMeUwDCV6/0xl2.', 'kythuat@happyhome.com', '0901000001', 'NhanVien', 'HoatDong'),
+('nv_vesinh',  '$2y$10$LdErqTs2QuVQnKvA27VpoOzlZPP0xiehBeln6eIMeUwDCV6/0xl2.', 'vesinh@happyhome.com',  '0901000002', 'NhanVien', 'HoatDong'),
+('khach_an',   '$2y$10$LdErqTs2QuVQnKvA27VpoOzlZPP0xiehBeln6eIMeUwDCV6/0xl2.', 'an@mail.com',   '0902000001', 'KhachThue', 'HoatDong'),
+('khach_binh', '$2y$10$LdErqTs2QuVQnKvA27VpoOzlZPP0xiehBeln6eIMeUwDCV6/0xl2.', 'binh@mail.com', '0902000002', 'KhachThue', 'HoatDong');
+INSERT INTO nhanvien (MaTaiKhoan, HoTen, LoaiNhanVien, NgayVaoLam)
+ SELECT MaTaiKhoan, 'Lê Văn Kỹ Thuật', 'KyThuat', '2026-01-10' FROM taikhoan WHERE TenDangNhap='nv_kythuat';
+INSERT INTO nhanvien (MaTaiKhoan, HoTen, LoaiNhanVien, NgayVaoLam)
+ SELECT MaTaiKhoan, 'Phạm Thị Vệ Sinh', 'VeSinh', '2026-02-01' FROM taikhoan WHERE TenDangNhap='nv_vesinh';
+INSERT INTO khachthue (MaTaiKhoan, HoTen, CCCD, DiaChi)
+ SELECT MaTaiKhoan, 'Nguyễn Văn An', '079200000001', 'TP.HCM' FROM taikhoan WHERE TenDangNhap='khach_an';
+INSERT INTO khachthue (MaTaiKhoan, HoTen, CCCD, DiaChi)
+ SELECT MaTaiKhoan, 'Trần Thị Bình', '079200000002', 'Đồng Nai' FROM taikhoan WHERE TenDangNhap='khach_binh';
+INSERT INTO phong (TenPhong, LoaiPhong, DienTich, GiaThue, MoTa, TrangThai) VALUES
+('P101', 'PhongTro', 20.00, 2500000, 'Phòng có cửa sổ, máy lạnh, WC riêng', 'Trong'),
+('P102', 'PhongTro', 25.50, 3200000, 'Phòng rộng, có ban công', 'Trong'),
+('P103', 'PhongTro', 18.00, 2200000, 'Phòng tầng trệt, gần cổng', 'Trong'),
+('SB01', 'SleepBox', 4.00, 900000, 'Sleep box có ổ cắm và đèn đọc sách', 'Trong'),
+('SB02', 'SleepBox', 4.00, 900000, 'Sleep box khu yên tĩnh', 'Trong');
+
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;

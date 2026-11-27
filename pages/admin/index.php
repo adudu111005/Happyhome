@@ -17,14 +17,14 @@ $menu = [];
 if ($vaiTro == 'QuanLy' || $vaiTro == 'Admin') {
     $menu = [
         ["icon" => "🏠", "ten" => "Tổng quan", "link" => "/HappyHome/pages/admin/index.php"],
-        ["icon" => "🚪", "ten" => "Quản lý phòng", "link" => "/HappyHome/pages/quanlyphong/index.php"],
-        ["icon" => "👥", "ten" => "Khách thuê", "link" => "/HappyHome/pages/quanlykhachthue/index.php"],
-        ["icon" => "👨‍💼", "ten" => "Nhân viên", "link" => "/HappyHome/pages/quanlynhanvien/dashboard.php"],
-        ["icon" => "📄", "ten" => "Hợp đồng", "link" => "#"],
-        ["icon" => "🧾", "ten" => "Hóa đơn", "link" => "#"],
-        ["icon" => "💰", "ten" => "Thu chi", "link" => "#"],
-        ["icon" => "🛠️", "ten" => "Công việc", "link" => "/HappyHome/pages/quanlynhanvien/congviec/index.php"],
-        ["icon" => "📩", "ten" => "Kiến nghị", "link" => "#"]
+        ["icon" => "🚪", "ten" => "Quản lý phòng", "link" => "/HappyHome/pages/admin/quanlyphong/index.php"],
+        ["icon" => "👥", "ten" => "Khách thuê", "link" => "/HappyHome/pages/admin/quanlykhachthue/index.php"],
+        ["icon" => "👨‍💼", "ten" => "Nhân viên", "link" => "/HappyHome/pages/admin/quanlynhanvien/index.php"],
+        ["icon" => "📄", "ten" => "Hợp đồng", "link" => "/HappyHome/pages/admin/quanlykhachthue/hopdong.php"],
+        ["icon" => "🧾", "ten" => "Hóa đơn", "link" => "/HappyHome/pages/admin/quanlytaichinh/hoadon.php"],
+        ["icon" => "💰", "ten" => "Thu chi", "link" => "/HappyHome/pages/admin/quanlytaichinh/thuchi.php"],
+        ["icon" => "🛠️", "ten" => "Công việc", "link" => "/HappyHome/pages/admin/quanlycongviec/index.php"],
+        ["icon" => "📩", "ten" => "Kiến nghị", "link" => "/HappyHome/pages/admin/quanlykhachthue/kiennghi.php"]
     ];
 } 
 elseif ($vaiTro == 'NhanVien') {
@@ -148,7 +148,7 @@ else {
                             <span>🏠</span>
                             <h3>Quản lý phòng</h3>
                             <p>Theo dõi tình trạng phòng trọ</p>
-                            <a href="/HappyHome/pages/quanlyphong/index.php">Truy cập →</a>
+                            <a href="/HappyHome/pages/admin/quanlyphong/index.php">Truy cập →</a>
                         </div>
 
                         <div class="card">
@@ -162,14 +162,14 @@ else {
                             <span>👨‍💼</span>
                             <h3>Nhân viên</h3>
                             <p>Quản lý thông tin nhân viên</p>
-                            <a href="/HappyHome/pages/quanlynhanvien/dashboard.php">Truy cập →</a>
+                            <a href="/HappyHome/pages/admin/quanlynhanvien/index.php">Truy cập →</a>
                         </div>
 
                         <div class="card">
                             <span>💰</span>
                             <h3>Thu chi</h3>
                             <p>Theo dõi doanh thu và chi phí</p>
-                            <a href="pages/thuchi.php">Truy cập →</a>
+                            <a href="/HappyHome/pages/admin/quanlytaichinh/thuchi.php">Truy cập →</a>
                         </div>
 
                     <?php elseif ($vaiTro == 'NhanVien'): ?>

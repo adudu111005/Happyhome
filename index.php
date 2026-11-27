@@ -15,11 +15,11 @@ switch ($vaiTro) {
         exit();
 
     case 'NhanVien':
-        header("Location: /HappyHome/pages/quanlynhanvien/dashboard.php");
+        header("Location: /HappyHome/pages/nhanvien/index.php");
         exit();
 
     case 'KhachThue':
-        header("Location: /HappyHome/pages/quanlykhachthue/index.php");
+        header("Location: /HappyHome/pages/khachthue/index.php");
         exit();
 
     default:

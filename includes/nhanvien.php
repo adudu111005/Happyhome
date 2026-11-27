@@ -29,17 +29,8 @@ if (!$nhanVien) {
     exit();
 }
 
-foreach ([
-    "GhiChu" => "TEXT NULL",
-    "KetQua" => "TEXT NULL",
-    "MucDoUuTien" => "VARCHAR(20) NULL",
-] as $column => $definition) {
-    $safeColumn = $conn->real_escape_string($column);
-    $exists = $conn->query("SHOW COLUMNS FROM congviec LIKE '$safeColumn'");
-    if ($exists && $exists->num_rows === 0) {
-        $conn->query("ALTER TABLE congviec ADD COLUMN `$column` $definition");
-    }
-}
+require_once __DIR__ . "/schema.php";
+hhEnsureSchema($conn);
 
 $baseUrl = "/HappyHome";
 $currentPage = basename($_SERVER["PHP_SELF"]);
@@ -87,11 +78,11 @@ function hienThiKhungNhanVien($title, $activePage)
     <aside class="employee-sidebar" id="employeeSidebar">
         <div class="employee-logo">Happy<span>Home.</span></div>
         <nav class="employee-menu">
-            <a href="' . $baseUrl . '/pages/quanlynhanvien/dashboard.php" class="' . ($activePage === "dashboard" ? "active" : "") . '">🏠 <span>Tổng quan</span></a>
-            <a href="' . $baseUrl . '/pages/quanlynhanvien/congviec/index.php" class="' . ($activePage === "tasks" ? "active" : "") . '">🛠️ <span>Công việc</span></a>
-            <a href="' . $baseUrl . '/pages/quanlynhanvien/congviec/lichsu.php" class="' . ($activePage === "history" ? "active" : "") . '">🕘 <span>Lịch sử công việc</span></a>
-            <a href="' . $baseUrl . '/pages/quanlynhanvien/thongtin.php" class="' . ($activePage === "profile" ? "active" : "") . '">👤 <span>Thông tin cá nhân</span></a>
-            <a href="' . $baseUrl . '/pages/quanlynhanvien/doimatkhau.php" class="' . ($activePage === "password" ? "active" : "") . '">🔒 <span>Đổi mật khẩu</span></a>
+            <a href="' . $baseUrl . '/pages/nhanvien/index.php" class="' . ($activePage === "dashboard" ? "active" : "") . '">🏠 <span>Tổng quan</span></a>
+            <a href="' . $baseUrl . '/pages/nhanvien/congviec/index.php" class="' . ($activePage === "tasks" ? "active" : "") . '">🛠️ <span>Công việc</span></a>
+            <a href="' . $baseUrl . '/pages/nhanvien/congviec/lichsu.php" class="' . ($activePage === "history" ? "active" : "") . '">🕘 <span>Lịch sử công việc</span></a>
+            <a href="' . $baseUrl . '/pages/nhanvien/thongtin.php" class="' . ($activePage === "profile" ? "active" : "") . '">👤 <span>Thông tin cá nhân</span></a>
+            <a href="' . $baseUrl . '/pages/nhanvien/doimatkhau.php" class="' . ($activePage === "password" ? "active" : "") . '">🔒 <span>Đổi mật khẩu</span></a>
         </nav>
         <div class="sidebar-user">
             <strong>' . htmlspecialchars($name) . '</strong>

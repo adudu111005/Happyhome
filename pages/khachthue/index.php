@@ -42,6 +42,11 @@ $menu = [
         "link" => "kiennghi.php"
     ],
     [
+        "ten" => "Đánh giá phòng, dịch vụ",
+        "icon" => "⭐",
+        "link" => "danhgia.php"
+    ],
+    [
         "ten" => "Thông tin cá nhân",
         "icon" => "👤",
         "link" => "thongtin.php"

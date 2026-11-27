@@ -83,9 +83,9 @@ $_SESSION['vaiTro'] = $user['VaiTro'];
 
 // Điều hướng theo vai trò
 if ($vaiTro == 'KhachThue') {
-    header("Location: ../pages/quanlykhachthue/index.php");
+    header("Location: ../pages/khachthue/index.php");
 } elseif ($vaiTro == 'NhanVien') {
-    header("Location: ../pages/quanlynhanvien/dashboard.php");
+    header("Location: ../pages/nhanvien/index.php");
 } elseif ($vaiTro == 'QuanLy') {
     header("Location: ../pages/admin/index.php");
 } else {
