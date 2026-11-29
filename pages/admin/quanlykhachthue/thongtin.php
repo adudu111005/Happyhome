@@ -1,19 +1,11 @@
 <?php
-session_start();
-
-if (!isset($_SESSION['user_id']) || !isset($_SESSION['vaiTro']) || !is_string($_SESSION['vaiTro'])) {
-    header('Location: /HappyHome/welcome.php');
-    exit();
-}
-
-$vaiTro = (string) $_SESSION['vaiTro'];
-if (!in_array($vaiTro, array('QuanLy', 'Admin'), true)) {
-    header('Location: /HappyHome/welcome.php');
-    exit();
-}
+require_once __DIR__ . '/../../../includes/auth.php';
+$currentUser = hhRequireRole(array('QuanLy', 'Admin'));
+$vaiTro = $currentUser['role'];
 
 ob_start();
 require_once __DIR__ . '/../../../config/database.php';
+require_once __DIR__ . '/../../../includes/navigation.php';
 $databaseBootstrapOutput = ob_get_clean();
 if ($databaseBootstrapOutput !== '') {
     error_log('config/database.php emitted unexpected output while loading the tenant page.');
@@ -63,7 +55,7 @@ $formValues = array(
     'SoDienThoai' => '',
     'TenDangNhap' => ''
 );
-$tenDangNhap = isset($_SESSION['ten_dang_nhap']) ? (string) $_SESSION['ten_dang_nhap'] : '';
+$tenDangNhap = $currentUser['username'];
 
 $loadCustomer = function ($customerId) use ($conn) {
     $stmt = $conn->prepare(
@@ -561,17 +553,7 @@ $conn->close();
 $pageTitle = $action === 'create' ? 'Thêm khách thuê' :
     ($action === 'edit' ? 'Sửa thông tin khách thuê' :
     ($action === 'view' ? 'Chi tiết khách thuê' : 'Quản lý khách thuê'));
-$menu = array(
-    array('icon' => '🏠', 'name' => 'Tổng quan', 'url' => '/HappyHome/pages/admin/index.php'),
-    array('icon' => '🚪', 'name' => 'Quản lý phòng', 'url' => '/HappyHome/pages/admin/quanlyphong/index.php'),
-    array('icon' => '👥', 'name' => 'Khách thuê', 'url' => '/HappyHome/pages/admin/quanlykhachthue/index.php'),
-    array('icon' => '👨‍💼', 'name' => 'Nhân viên', 'url' => '/HappyHome/pages/admin/quanlynhanvien/index.php'),
-    array('icon' => '📄', 'name' => 'Hợp đồng', 'url' => '/HappyHome/pages/admin/quanlykhachthue/hopdong.php'),
-    array('icon' => '🧾', 'name' => 'Hóa đơn', 'url' => '/HappyHome/pages/admin/quanlytaichinh/hoadon.php'),
-    array('icon' => '💰', 'name' => 'Thu chi', 'url' => '/HappyHome/pages/admin/quanlytaichinh/thuchi.php'),
-    array('icon' => '🛠️', 'name' => 'Công việc', 'url' => '/HappyHome/pages/admin/quanlycongviec/index.php'),
-    array('icon' => '📩', 'name' => 'Kiến nghị', 'url' => '/HappyHome/pages/admin/quanlykhachthue/kiennghi.php')
-);
+$menu = hhAdminMenu();
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -579,7 +561,7 @@ $menu = array(
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo $escape($pageTitle); ?> - HappyHome</title>
-    <link rel="stylesheet" href="/HappyHome/assets/css/dashboard.css">
+    <link rel="stylesheet" href="/HappyHome/assets/css/app.css">
     <style>
         .tenant-content { max-width: 1000px; margin: 0 auto; }
         .tenant-title { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin: 8px 0 20px; }

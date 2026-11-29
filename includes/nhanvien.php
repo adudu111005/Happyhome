@@ -1,23 +1,14 @@
 <?php
-session_start();
-
+require_once __DIR__ . "/auth.php";
+$currentUser = hhRequireRole(array("NhanVien"));
 require_once dirname(__DIR__) . "/config/database.php";
-
-if (
-    !isset($_SESSION["user_id"]) ||
-    ($_SESSION["vaiTro"] ?? "") !== "NhanVien"
-) {
-    header("Location: /HappyHome/welcome.php");
-    exit();
-}
-
-$maTaiKhoan = (int) $_SESSION["user_id"];
-$stmt = $conn->prepare(
-    "SELECT nv.*, tk.Email, tk.SoDienThoai, tk.TenDangNhap
-     FROM nhanvien nv
-     JOIN taikhoan tk ON tk.MaTaiKhoan = nv.MaTaiKhoan
-     WHERE nv.MaTaiKhoan = ? LIMIT 1"
-);
+require_once __DIR__ . "/common.php";
+$maTaiKhoan = $currentUser["id"];
+$sql = "SELECT nv.*, nv.ChucVu AS LoaiNhanVien, tk.TenDangNhap
+        FROM nhanvien nv
+        JOIN taikhoan tk ON tk.MaNhanVien = nv.MaNhanVien
+        WHERE tk.MaTaiKhoan = ? LIMIT 1";
+$stmt = $conn->prepare($sql);
 $stmt->bind_param("i", $maTaiKhoan);
 $stmt->execute();
 $nhanVien = $stmt->get_result()->fetch_assoc();
@@ -31,6 +22,8 @@ if (!$nhanVien) {
 
 require_once __DIR__ . "/schema.php";
 hhEnsureSchema($conn);
+require_once __DIR__ . "/header.php";
+require_once __DIR__ . "/footer.php";
 
 $baseUrl = "/HappyHome";
 $currentPage = basename($_SERVER["PHP_SELF"]);
@@ -53,64 +46,4 @@ function lopTrangThai($trangThai)
         "HoanThanh" => "completed",
         "DaHuy" => "cancelled",
     ][$trangThai] ?? "pending";
-}
-
-function hienThiKhungNhanVien($title, $activePage)
-{
-    global $baseUrl, $nhanVien;
-
-    $roleName = $nhanVien["LoaiNhanVien"] === "KyThuat"
-        ? "Nhân viên kỹ thuật"
-        : "Nhân viên vệ sinh";
-    $name = $nhanVien["HoTen"] ?? "Nhân viên";
-    $initial = mb_strtoupper(mb_substr($name, 0, 1, "UTF-8"), "UTF-8");
-
-    echo '<!DOCTYPE html>
-<html lang="vi">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>' . htmlspecialchars($title) . ' - HappyHome</title>
-    <link rel="stylesheet" href="' . $baseUrl . '/assets/css/nhanvien.css">
-</head>
-<body>
-<div class="employee-layout">
-    <aside class="employee-sidebar" id="employeeSidebar">
-        <div class="employee-logo">Happy<span>Home.</span></div>
-        <nav class="employee-menu">
-            <a href="' . $baseUrl . '/pages/nhanvien/index.php" class="' . ($activePage === "dashboard" ? "active" : "") . '">🏠 <span>Tổng quan</span></a>
-            <a href="' . $baseUrl . '/pages/nhanvien/congviec/index.php" class="' . ($activePage === "tasks" ? "active" : "") . '">🛠️ <span>Công việc</span></a>
-            <a href="' . $baseUrl . '/pages/nhanvien/congviec/lichsu.php" class="' . ($activePage === "history" ? "active" : "") . '">🕘 <span>Lịch sử công việc</span></a>
-            <a href="' . $baseUrl . '/pages/nhanvien/thongtin.php" class="' . ($activePage === "profile" ? "active" : "") . '">👤 <span>Thông tin cá nhân</span></a>
-            <a href="' . $baseUrl . '/pages/nhanvien/doimatkhau.php" class="' . ($activePage === "password" ? "active" : "") . '">🔒 <span>Đổi mật khẩu</span></a>
-        </nav>
-        <div class="sidebar-user">
-            <strong>' . htmlspecialchars($name) . '</strong>
-            <small>' . htmlspecialchars($roleName) . '</small>
-        </div>
-        <a class="sidebar-logout" href="' . $baseUrl . '/auth/logout.php">🚪 Đăng xuất</a>
-    </aside>
-    <main class="employee-main">
-        <header class="employee-topbar">
-            <div style="display:flex;align-items:center;gap:12px">
-                <button class="mobile-menu" type="button" id="mobileMenu" aria-label="Mở menu">☰</button>
-                <h1>' . htmlspecialchars($title) . '</h1>
-            </div>
-            <div class="topbar-role">' . htmlspecialchars($roleName) . '</div>
-        </header>
-        <section class="employee-content">';
-}
-
-function hienThiDongKhungNhanVien()
-{
-    echo '</section></main></div>
-<script>
-const menuButton = document.getElementById("mobileMenu");
-const sidebar = document.getElementById("employeeSidebar");
-if (menuButton) {
-    menuButton.addEventListener("click", () => sidebar.classList.toggle("open"));
-}
-</script>
-</body>
-</html>';
 }

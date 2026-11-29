@@ -4,23 +4,10 @@ require_once __DIR__ . "/../../includes/nhanvien.php";
 $maNhanVien = (int) $nhanVien["MaNhanVien"];
 
 $stmt = $conn->prepare(
-    "SELECT
-        SUM(TrangThai = 'ChoXuLy') AS Cho,
-        SUM(TrangThai = 'DangXuLy') AS Dang,
-        SUM(TrangThai = 'HoanThanh') AS Xong,
-        SUM(TrangThai IN ('ChoXuLy','DangXuLy') AND HanHoanThanh IS NOT NULL AND HanHoanThanh < NOW()) AS QuaHan
-     FROM congviec WHERE MaNhanVien = ?"
-);
-$stmt->bind_param("i", $maNhanVien);
-$stmt->execute();
-$stat = $stmt->get_result()->fetch_assoc();
-$stmt->close();
-
-$stmt = $conn->prepare(
     "SELECT cv.*, p.TenPhong FROM congviec cv
      LEFT JOIN phong p ON p.MaPhong = cv.MaPhong
      WHERE cv.MaNhanVien = ? AND cv.TrangThai IN ('ChoXuLy','DangXuLy')
-     ORDER BY (cv.HanHoanThanh IS NULL), cv.HanHoanThanh ASC LIMIT 5"
+     ORDER BY cv.HanHoanThanh ASC"
 );
 $stmt->bind_param("i", $maNhanVien);
 $stmt->execute();
@@ -28,28 +15,20 @@ $tasks = $stmt->get_result();
 
 hienThiKhungNhanVien("Tổng quan", "dashboard");
 ?>
-<div class="welcome-panel">
+<section class="welcome-banner">
     <div>
-        <h2>Xin chào, <?php echo htmlspecialchars($nhanVien["HoTen"]); ?>!</h2>
-        <p>Bạn có <?php echo (int) $stat["Cho"] + (int) $stat["Dang"]; ?> công việc đang cần xử lý.</p>
+        <h1>Xin chào, <?php echo htmlspecialchars($nhanVien["HoTen"]); ?>!</h1>
+        <p>Dưới đây là các công việc được giao cần xử lý.</p>
     </div>
-    <div class="emoji">🛠️</div>
-</div>
+    <span>🛠️</span>
+</section>
 
-<div class="stats-grid">
-    <div class="stat-card"><span>Chờ xử lý</span><strong><?php echo (int) $stat["Cho"]; ?></strong></div>
-    <div class="stat-card"><span>Đang thực hiện</span><strong><?php echo (int) $stat["Dang"]; ?></strong></div>
-    <div class="stat-card"><span>Đã hoàn thành</span><strong><?php echo (int) $stat["Xong"]; ?></strong></div>
-    <div class="stat-card"><span>Quá hạn</span><strong style="color:#dc2626"><?php echo (int) $stat["QuaHan"]; ?></strong></div>
-</div>
-
-<div class="panel">
+<section class="section hh-card">
     <div class="panel-header">
-        <h3>Công việc cần làm</h3>
-        <a class="btn btn-secondary" href="congviec/index.php">Xem tất cả</a>
+        <h3>Công việc đang xử lý</h3>
     </div>
-    <div class="table-wrap">
-        <table>
+    <div class="table-wrap hh-table-wrap">
+        <table class="hh-table">
             <thead><tr><th>Công việc</th><th>Phòng / khu vực</th><th>Hạn hoàn thành</th><th>Trạng thái</th><th></th></tr></thead>
             <tbody>
             <?php if ($tasks->num_rows === 0): ?>
@@ -66,7 +45,7 @@ hienThiKhungNhanVien("Tổng quan", "dashboard");
             </tbody>
         </table>
     </div>
-</div>
+</section>
 <?php
 $stmt->close();
 hienThiDongKhungNhanVien();

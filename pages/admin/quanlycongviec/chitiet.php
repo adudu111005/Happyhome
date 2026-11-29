@@ -9,7 +9,7 @@ $isCreate = hhGet('action') === 'create' || (!$id && $_SERVER['REQUEST_METHOD'] 
 $errors = array();
 
 $loadTask = function (int $taskId) use ($conn) {
-    $stmt = $conn->prepare('SELECT cv.*, nv.HoTen AS TenNV, nv.LoaiNhanVien, p.TenPhong FROM congviec cv
+    $stmt = $conn->prepare('SELECT cv.*, nv.HoTen AS TenNV, nv.ChucVu AS LoaiNhanVien, p.TenPhong FROM congviec cv
         JOIN nhanvien nv ON nv.MaNhanVien = cv.MaNhanVien LEFT JOIN phong p ON p.MaPhong = cv.MaPhong WHERE cv.MaCongViec = ?');
     $stmt->bind_param('i', $taskId);
     $stmt->execute();
@@ -138,9 +138,6 @@ if (!$isCreate && !$task) {
 }
 
 $editable = $isCreate || ($task && in_array($task['TrangThai'], array('ChoXuLy', 'DangXuLy'), true));
-$staffJson = json_encode(array_map(function ($n) {
-    return array('id' => (int) $n['MaNhanVien'], 'name' => $n['HoTen'], 'type' => $n['LoaiNhanVien']);
-}, $staff), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
 ?>
 <div class="hh-heading"><div><h1><?php echo $isCreate ? 'Tạo công việc mới' : 'CV' . (int) $task['MaCongViec'] . ' - ' . hhE($task['TenCongViec']); ?></h1>
     <?php if (!$isCreate): ?><p><?php echo hhBadge(HH_CV_LABEL[$task['TrangThai']], HH_CV_CLASS[$task['TrangThai']]); ?>
@@ -183,7 +180,7 @@ $staffJson = json_encode(array_map(function ($n) {
     <?php endif; ?>
     <?php if ($editable): ?>
     <div class="hh-card"><h3>Hủy công việc</h3>
-        <form method="post" onsubmit="return confirm('Hủy công việc này?');"><?php echo hhCsrfField(); ?><input type="hidden" name="action" value="cancel">
+        <form method="post" data-confirm="Hủy công việc này?"><?php echo hhCsrfField(); ?><input type="hidden" name="action" value="cancel">
             <div class="hh-field"><label>Lý do hủy</label><input type="text" name="nhan_xet" maxlength="1000"></div>
             <div style="margin-top:12px"><button class="hh-btn danger" type="submit">Hủy công việc</button></div></form></div>
     <?php endif; ?>
@@ -195,23 +192,4 @@ $staffJson = json_encode(array_map(function ($n) {
 <?php else: ?>
 <div class="hh-card"><?php $formAction = 'create'; include __DIR__ . '/_form.php'; ?></div>
 <?php endif; ?>
-<script>
-(function () {
-    const staff = <?php echo $staffJson; ?>;
-    const bp = document.getElementById('BoPhan'), nv = document.getElementById('MaNhanVien');
-    if (!bp || !nv) return;
-    function render() {
-        const keep = nv.dataset.selected || nv.value;
-        nv.innerHTML = '<option value="">-- Chọn nhân viên --</option>';
-        staff.filter(s => s.type === bp.value).forEach(s => {
-            const o = document.createElement('option'); o.value = s.id; o.textContent = s.name;
-            if (String(s.id) === String(keep)) o.selected = true; nv.appendChild(o);
-        });
-        nv.dataset.selected = '';
-    }
-    nv.dataset.selected = nv.value || nv.getAttribute('data-initial') || '';
-    bp.addEventListener('change', () => { nv.dataset.selected = ''; render(); });
-    render();
-})();
-</script>
 <?php hhAdminFooter();

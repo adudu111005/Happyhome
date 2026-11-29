@@ -1,35 +1,14 @@
 <?php
 require_once __DIR__ . '/../../../includes/admin.php';
+require_once __DIR__ . '/../../../includes/hoadon.php';
 
 $self = '/HappyHome/pages/admin/quanlytaichinh/hoadon.php';
+$periodSql = "STR_TO_DATE(CONCAT(h.Nam, '-', LPAD(h.Thang, 2, '0'), '-01'), '%Y-%m-%d')";
+$periodCondition = 'h.Thang = ? AND h.Nam = ?';
 $errors = array();
 $tab = hhGet('tab', 'ds');
 if (!in_array($tab, array('ds', 'lap', 'xacnhan'), true)) { $tab = 'ds'; }
 $detailId = hhInt(hhGet('id'));
-
-// Ghi nhận khoản thu vào bảng thuchi (mỗi khoản thanh toán tương ứng một dòng thu)
-function ghiThuChi(mysqli $conn, int $maThanhToan, int $maHoaDon, float $soTien, string $ngay): void
-{
-    $moTa = 'Thu tiền hóa đơn HDON' . $maHoaDon;
-    $dm = 'Tiền thuê phòng';
-    $stmt = $conn->prepare("INSERT INTO thuchi (MaThanhToan, Loai, DanhMuc, SoTien, NgayGiaoDich, MoTa) VALUES (?, 'Thu', ?, ?, ?, ?)");
-    $stmt->bind_param('isdss', $maThanhToan, $dm, $soTien, $ngay, $moTa);
-    $stmt->execute();
-    $stmt->close();
-}
-
-function loadHoaDon(mysqli $conn, int $id): ?array
-{
-    $stmt = $conn->prepare('SELECT h.*, hd.MaPhong, hd.MaKhachThue, hd.GiaThue, kt.HoTen, p.TenPhong
-        FROM hoadon h JOIN hopdong hd ON hd.MaHopDong = h.MaHopDong
-        JOIN khachthue kt ON kt.MaKhachThue = hd.MaKhachThue JOIN phong p ON p.MaPhong = hd.MaPhong
-        WHERE h.MaHoaDon = ?');
-    $stmt->bind_param('i', $id);
-    $stmt->execute();
-    $r = $stmt->get_result()->fetch_assoc();
-    $stmt->close();
-    return $r ?: null;
-}
 
 // ---------- POST ----------
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -59,19 +38,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $d = max(0, (float) ($dien[$hdId] ?? 0));
                 $n = max(0, (float) ($nuoc[$hdId] ?? 0));
                 $s = max(0, (float) ($dv[$hdId] ?? 0));
+                $monthNumber = (int) substr($thang, 5, 2);
+                $yearNumber = (int) substr($thang, 0, 4);
                 // Hợp đồng phải đang hiệu lực trong kỳ và chưa có hóa đơn kỳ này
-                $stmt = $conn->prepare("SELECT hd.GiaThue FROM hopdong hd WHERE hd.MaHopDong = ? AND hd.TrangThai = 'HieuLuc'
+                $sql = "SELECT hd.GiaThue FROM hopdong hd WHERE hd.MaHopDong = ? AND hd.TrangThai = 'HieuLuc'
                     AND hd.NgayBatDau <= LAST_DAY(?) AND (hd.NgayKetThuc IS NULL OR hd.NgayKetThuc >= ?)
-                    AND NOT EXISTS (SELECT 1 FROM hoadon h WHERE h.MaHopDong = hd.MaHopDong AND h.KyThang = ?)");
-                $stmt->bind_param('isss', $hdId, $ky, $ky, $ky);
+                    AND NOT EXISTS (SELECT 1 FROM hoadon h WHERE h.MaHopDong = hd.MaHopDong AND $periodCondition)";
+                $stmt = $conn->prepare($sql);
+                $stmt->bind_param('issii', $hdId, $ky, $ky, $monthNumber, $yearNumber);
                 $stmt->execute();
                 $hd = $stmt->get_result()->fetch_assoc();
                 $stmt->close();
                 if (!$hd) { $skip++; continue; }
                 $tienPhong = (float) $hd['GiaThue'];
                 $tong = $tienPhong + $d + $n + $s;
-                $stmt = $conn->prepare("INSERT INTO hoadon (MaHopDong, KyThang, TienPhong, TienDien, TienNuoc, TienDichVu, TongTien, HanThanhToan, TrangThai) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ChuaThanhToan')");
-                $stmt->bind_param('isddddds', $hdId, $ky, $tienPhong, $d, $n, $s, $tong, $han);
+                $stmt = $conn->prepare("INSERT INTO hoadon (MaHopDong, Thang, Nam, TienPhong, TienDien, TienNuoc, TienDichVu, TongTien, HanThanhToan, NgayLap, TrangThai)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURDATE(), 'ChuaThanhToan')");
+                $stmt->bind_param('iiiddddds', $hdId, $monthNumber, $yearNumber, $tienPhong, $d, $n, $s, $tong, $han);
                 $stmt->execute();
                 $stmt->close();
                 $ok++;
@@ -88,7 +71,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $id = hhInt(hhPost('id'));
         $back = $self . '?id=' . $id;
         $hdon = loadHoaDon($conn, $id);
-        $soTien = (float) hhPost('so_tien');
+        $rawSoTien = hhPost('so_tien');
+        $soTien = (float) $rawSoTien;
         $pt = hhPost('phuong_thuc');
         $ngay = hhPost('ngay');
         $ghiChu = mb_substr(hhPost('ghi_chu'), 0, 255);
@@ -99,6 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $conNo = (float) $hdon['TongTien'] - hhDaThu($conn, $id);
             if (!isset(HH_PT_LABEL[$pt])) { $errors[] = 'Hình thức thanh toán không hợp lệ.'; }
             if (!hhValidDate($ngay)) { $errors[] = 'Ngày thanh toán không hợp lệ.'; }
+            if (!is_numeric($rawSoTien)) { $errors[] = 'Số tiền phải là số hợp lệ.'; }
             if ($conNo <= 0) { $errors[] = 'Hóa đơn đã được thanh toán đủ.'; }
             elseif ($soTien <= 0) { $errors[] = 'Số tiền phải lớn hơn 0.'; }
             elseif ($soTien > $conNo + 0.001) { $errors[] = 'Số tiền vượt quá số còn phải thu (' . hhMoney($conNo) . ').'; }
@@ -244,12 +229,15 @@ if ($tab === 'lap') {
     if (!preg_match('/^\d{4}-\d{2}$/', $thang) || !hhValidDate($thang . '-01')) { $thang = date('Y-m'); }
     $ky = $thang . '-01';
     $han = date('Y-m-d', strtotime($ky . ' +1 month +9 days')); // mùng 10 tháng sau
-    $stmt = $conn->prepare("SELECT hd.MaHopDong, hd.GiaThue, kt.HoTen, p.TenPhong,
-            EXISTS (SELECT 1 FROM hoadon h WHERE h.MaHopDong = hd.MaHopDong AND h.KyThang = ?) AS DaLap
+    $sql = "SELECT hd.MaHopDong, hd.GiaThue, kt.HoTen, p.TenPhong,
+            EXISTS (SELECT 1 FROM hoadon h WHERE h.MaHopDong = hd.MaHopDong AND $periodCondition) AS DaLap
         FROM hopdong hd JOIN khachthue kt ON kt.MaKhachThue = hd.MaKhachThue JOIN phong p ON p.MaPhong = hd.MaPhong
         WHERE hd.TrangThai = 'HieuLuc' AND hd.NgayBatDau <= LAST_DAY(?) AND (hd.NgayKetThuc IS NULL OR hd.NgayKetThuc >= ?)
-        ORDER BY p.TenPhong");
-    $stmt->bind_param('sss', $ky, $ky, $ky);
+        ORDER BY p.TenPhong";
+    $stmt = $conn->prepare($sql);
+    $monthNumber = (int) substr($thang, 5, 2);
+    $yearNumber = (int) substr($thang, 0, 4);
+    $stmt->bind_param('iiss', $monthNumber, $yearNumber, $ky, $ky);
     $stmt->execute();
     $contracts = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
     $stmt->close();
@@ -266,10 +254,10 @@ if ($tab === 'lap') {
         <?php echo hhCsrfField(); ?><input type="hidden" name="action" value="generate"><input type="hidden" name="thang" value="<?php echo hhE($thang); ?>">
         <div class="hh-toolbar"><h2>Hợp đồng trong tháng <?php echo date('m/Y', strtotime($ky)); ?></h2>
             <div class="hh-filters"><label for="han">Hạn thanh toán:</label><input type="date" id="han" name="han" value="<?php echo $han; ?>" required></div></div>
-        <div class="hh-table-wrap"><table class="hh-table"><thead><tr><th><input type="checkbox" id="all" checked></th><th>Phòng</th><th>Khách thuê</th><th class="num">Tiền phòng</th><th>Tiền điện (đ)</th><th>Tiền nước (đ)</th><th>Dịch vụ (đ)</th><th>Ghi chú</th></tr></thead><tbody>
+        <div class="hh-table-wrap"><table class="hh-table"><thead><tr><th>Chọn</th><th>Phòng</th><th>Khách thuê</th><th class="num">Tiền phòng</th><th>Tiền điện (đ)</th><th>Tiền nước (đ)</th><th>Dịch vụ (đ)</th><th>Ghi chú</th></tr></thead><tbody>
         <?php foreach ($contracts as $c): $id = (int) $c['MaHopDong']; $da = (int) $c['DaLap'] === 1; ?>
             <tr style="<?php echo $da ? 'opacity:.55' : ''; ?>">
-                <td><input type="checkbox" class="row-check" name="chon[]" value="<?php echo $id; ?>" <?php echo $da ? 'disabled' : 'checked'; ?>></td>
+                <td><input type="checkbox" name="chon[]" value="<?php echo $id; ?>" <?php echo $da ? 'disabled' : 'checked'; ?>></td>
                 <td><span class="hh-strong"><?php echo hhE($c['TenPhong']); ?></span></td><td><?php echo hhE($c['HoTen']); ?></td>
                 <td class="num"><?php echo hhMoney($c['GiaThue']); ?></td>
                 <td><input type="number" min="0" step="1000" name="dien[<?php echo $id; ?>]" value="0" <?php echo $da ? 'disabled' : ''; ?>></td>
@@ -279,9 +267,6 @@ if ($tab === 'lap') {
         <?php endforeach; ?></tbody></table></div>
         <div style="margin-top:16px"><button class="hh-btn" type="submit">Lập hóa đơn cho các phòng đã chọn</button></div>
     </form>
-    <script>
-    document.getElementById('all').addEventListener('change', e => document.querySelectorAll('.row-check:not(:disabled)').forEach(c => c.checked = e.target.checked));
-    </script>
     <?php endif;
     hhAdminFooter();
     exit();
@@ -289,7 +274,7 @@ if ($tab === 'lap') {
 
 /* =================== XÁC NHẬN THANH TOÁN =================== */
 if ($tab === 'xacnhan') {
-    $pend = $conn->query("SELECT t.*, h.KyThang, h.TongTien, kt.HoTen, p.TenPhong
+    $pend = $conn->query("SELECT t.*, $periodSql AS KyThang, h.TongTien, kt.HoTen, p.TenPhong
         FROM thanhtoan t JOIN hoadon h ON h.MaHoaDon = t.MaHoaDon JOIN hopdong hd ON hd.MaHopDong = h.MaHopDong
         JOIN khachthue kt ON kt.MaKhachThue = hd.MaKhachThue JOIN phong p ON p.MaPhong = hd.MaPhong
         WHERE t.TrangThai = 'ChoXacNhan' ORDER BY t.NgayThanhToan")->fetch_all(MYSQLI_ASSOC);
@@ -307,8 +292,8 @@ if ($tab === 'xacnhan') {
         <td><?php echo hhE(HH_PT_LABEL[$t['PhuongThuc']] ?? $t['PhuongThuc']); ?></td>
         <td><?php echo hhE($t['GhiChu'] ?: '—'); ?></td>
         <td><div class="hh-actions">
-            <form method="post" onsubmit="return confirm('Xác nhận đã nhận đủ khoản tiền này?');"><?php echo hhCsrfField(); ?><input type="hidden" name="action" value="confirm"><input type="hidden" name="id" value="<?php echo (int) $t['MaThanhToan']; ?>"><button class="hh-btn success small" type="submit">Xác nhận</button></form>
-            <form method="post" onsubmit="var r = prompt('Lý do từ chối:'); if (!r) return false; this.ly_do.value = r; return true;"><?php echo hhCsrfField(); ?><input type="hidden" name="action" value="reject"><input type="hidden" name="id" value="<?php echo (int) $t['MaThanhToan']; ?>"><input type="hidden" name="ly_do" value=""><button class="hh-btn danger small" type="submit">Từ chối</button></form>
+            <form method="post" data-confirm="Xác nhận đã nhận đủ khoản tiền này?"><?php echo hhCsrfField(); ?><input type="hidden" name="action" value="confirm"><input type="hidden" name="id" value="<?php echo (int) $t['MaThanhToan']; ?>"><button class="hh-btn success small" type="submit">Xác nhận</button></form>
+            <form method="post"><?php echo hhCsrfField(); ?><input type="hidden" name="action" value="reject"><input type="hidden" name="id" value="<?php echo (int) $t['MaThanhToan']; ?>"><input type="text" name="ly_do" maxlength="255" placeholder="Lý do từ chối" required><button class="hh-btn danger small" type="submit">Từ chối</button></form>
         </div></td></tr><?php endforeach; ?></tbody></table><?php endif; ?></div>
     <?php
     hhAdminFooter();
@@ -317,56 +302,29 @@ if ($tab === 'xacnhan') {
 
 /* =================== DANH SÁCH HÓA ĐƠN =================== */
 $q = hhGet('q');
-$st = hhGet('status', 'all');
-if ($st !== 'all' && !isset(HH_HDON_LABEL[$st])) { $st = 'all'; }
-$thangLoc = hhGet('thang');
-if ($thangLoc !== '' && !preg_match('/^\d{4}-\d{2}$/', $thangLoc)) { $thangLoc = ''; }
-$page = max(1, hhInt(hhGet('page', '1')));
-$pageSize = 10;
 $like = '%' . $q . '%';
-$kyLoc = $thangLoc === '' ? '' : $thangLoc . '-01';
-$where = "WHERE (? = '' OR kt.HoTen LIKE ? OR p.TenPhong LIKE ?) AND (? = 'all' OR h.TrangThai = ?) AND (? = '' OR h.KyThang = ?)";
-
-$stmt = $conn->prepare("SELECT COUNT(*) AS n FROM hoadon h JOIN hopdong hd ON hd.MaHopDong = h.MaHopDong JOIN khachthue kt ON kt.MaKhachThue = hd.MaKhachThue JOIN phong p ON p.MaPhong = hd.MaPhong $where");
-$stmt->bind_param('sssssss', $q, $like, $like, $st, $st, $kyLoc, $kyLoc);
-$stmt->execute();
-$total = (int) $stmt->get_result()->fetch_assoc()['n'];
-$stmt->close();
-$totalPages = max(1, (int) ceil($total / $pageSize));
-$page = min($page, $totalPages);
-$offset = ($page - 1) * $pageSize;
-
-$stmt = $conn->prepare("SELECT h.*, kt.HoTen, p.TenPhong,
+$stmt = $conn->prepare(
+    "SELECT h.*, $periodSql AS KyThang, h.NgayLap AS NgayTao, kt.HoTen, p.TenPhong,
         COALESCE((SELECT SUM(t.SoTien) FROM thanhtoan t WHERE t.MaHoaDon = h.MaHoaDon AND t.TrangThai = 'DaXacNhan'), 0) AS DaThu
-    FROM hoadon h JOIN hopdong hd ON hd.MaHopDong = h.MaHopDong JOIN khachthue kt ON kt.MaKhachThue = hd.MaKhachThue JOIN phong p ON p.MaPhong = hd.MaPhong
-    $where ORDER BY h.KyThang DESC, h.MaHoaDon DESC LIMIT ? OFFSET ?");
-$stmt->bind_param('sssssssii', $q, $like, $like, $st, $st, $kyLoc, $kyLoc, $pageSize, $offset);
+     FROM hoadon h
+     JOIN hopdong hd ON hd.MaHopDong = h.MaHopDong
+     JOIN khachthue kt ON kt.MaKhachThue = hd.MaKhachThue
+     JOIN phong p ON p.MaPhong = hd.MaPhong
+     WHERE (? = '' OR kt.HoTen LIKE ? OR p.TenPhong LIKE ?)
+     ORDER BY $periodSql DESC, h.MaHoaDon DESC"
+);
+$stmt->bind_param('sss', $q, $like, $like);
 $stmt->execute();
 $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 $stmt->close();
-
-$sum = $conn->query("SELECT COUNT(*) AS Tong, COALESCE(SUM(TongTien),0) AS PhaiThu,
-        COALESCE(SUM(CASE WHEN TrangThai <> 'DaThanhToan' THEN 1 ELSE 0 END),0) AS ChuaXong,
-        COALESCE(SUM(CASE WHEN TrangThai <> 'DaThanhToan' AND HanThanhToan < CURDATE() THEN 1 ELSE 0 END),0) AS QuaHan FROM hoadon")->fetch_assoc();
-$daThuAll = (float) $conn->query("SELECT COALESCE(SUM(SoTien),0) AS s FROM thanhtoan WHERE TrangThai = 'DaXacNhan'")->fetch_assoc()['s'];
-$congNo = max(0, (float) $sum['PhaiThu'] - $daThuAll);
 ?>
 <div class="hh-heading"><div><h1>Danh sách hóa đơn</h1><p>Theo dõi hóa đơn và công nợ của từng phòng.</p></div>
     <a class="hh-btn" href="<?php echo $self; ?>?tab=lap">＋ Lập hóa đơn tháng</a></div>
-<div class="hh-stats">
-    <div class="hh-stat"><div class="hh-stat-label">Tổng số hóa đơn</div><div class="hh-stat-value"><?php echo (int) $sum['Tong']; ?></div></div>
-    <div class="hh-stat"><div class="hh-stat-label">Chưa thanh toán đủ</div><div class="hh-stat-value"><?php echo (int) $sum['ChuaXong']; ?></div></div>
-    <div class="hh-stat"><div class="hh-stat-label">Quá hạn</div><div class="hh-stat-value red"><?php echo (int) $sum['QuaHan']; ?></div></div>
-    <div class="hh-stat"><div class="hh-stat-label">Công nợ còn lại</div><div class="hh-stat-value red"><?php echo hhMoney($congNo); ?></div></div>
-</div>
 <div class="hh-toolbar"><h2>Tất cả hóa đơn</h2>
     <form class="hh-filters" method="get">
         <input type="search" name="q" value="<?php echo hhE($q); ?>" placeholder="Tìm khách thuê, phòng">
-        <input type="month" name="thang" value="<?php echo hhE($thangLoc); ?>" aria-label="Kỳ hóa đơn">
-        <select name="status"><option value="all">Tất cả trạng thái</option>
-            <?php foreach (HH_HDON_LABEL as $k => $v): ?><option value="<?php echo $k; ?>" <?php echo $st === $k ? 'selected' : ''; ?>><?php echo $v; ?></option><?php endforeach; ?></select>
-        <button type="submit">Lọc</button>
-        <?php if ($q !== '' || $st !== 'all' || $thangLoc !== ''): ?><a class="hh-reset" href="<?php echo $self; ?>">Đặt lại</a><?php endif; ?>
+        <button type="submit">Tìm kiếm</button>
+        <?php if ($q !== ''): ?><a class="hh-reset" href="<?php echo $self; ?>">Xóa tìm kiếm</a><?php endif; ?>
     </form></div>
 <div class="hh-table-wrap">
 <?php if (!$rows): ?><div class="hh-empty">Chưa có hóa đơn phù hợp.</div><?php else: ?>
@@ -382,5 +340,4 @@ $congNo = max(0, (float) $sum['PhaiThu'] - $daThuAll);
     <td><?php echo hhBadge(HH_HDON_LABEL[$r['TrangThai']] ?? $r['TrangThai'], HH_HDON_CLASS[$r['TrangThai']] ?? 'gray'); ?></td>
     <td><div class="hh-actions"><a href="<?php echo $self; ?>?id=<?php echo (int) $r['MaHoaDon']; ?>">Chi tiết</a></div></td></tr>
 <?php endforeach; ?></tbody></table><?php endif; ?></div>
-<?php echo hhPagination($page, $totalPages, array('q' => $q, 'status' => $st, 'thang' => $thangLoc));
 hhAdminFooter();

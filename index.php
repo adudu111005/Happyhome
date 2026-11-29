@@ -1,12 +1,7 @@
 <?php
-session_start();
-
-if (!isset($_SESSION['user_id']) || !isset($_SESSION['vaiTro'])) {
-    header("Location: /HappyHome/welcome.php");
-    exit();
-}
-
-$vaiTro = $_SESSION['vaiTro'];
+require_once __DIR__ . '/includes/auth.php';
+$currentUser = hhRequireAuth();
+$vaiTro = $currentUser['role'];
 
 switch ($vaiTro) {
     case 'QuanLy':

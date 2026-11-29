@@ -62,8 +62,8 @@ hhErrors($errors);
     <div class="hh-card"><h3>Gửi đánh giá</h3>
         <form method="post" class="hh-form" id="f">
             <?php echo hhCsrfField(); ?>
-            <div class="hh-field"><label>Đánh giá về *</label><select name="Loai" id="loai"><option value="Phong" <?php echo $form['Loai'] === 'Phong' ? 'selected' : ''; ?>>Phòng đang / đã thuê</option><option value="DichVu" <?php echo $form['Loai'] === 'DichVu' ? 'selected' : ''; ?>>Dịch vụ chung (quản lý, vệ sinh, kỹ thuật)</option></select></div>
-            <div class="hh-field" id="phong-box"><label>Phòng *</label><select name="MaPhong"><option value="">-- Chọn phòng --</option>
+            <div class="hh-field"><label>Đánh giá về *</label><select name="Loai"><option value="Phong" <?php echo $form['Loai'] === 'Phong' ? 'selected' : ''; ?>>Phòng đang / đã thuê</option><option value="DichVu" <?php echo $form['Loai'] === 'DichVu' ? 'selected' : ''; ?>>Dịch vụ chung (quản lý, vệ sinh, kỹ thuật)</option></select></div>
+            <div class="hh-field"><label>Phòng (chỉ chọn khi đánh giá phòng)</label><select name="MaPhong"><option value="">-- Chọn phòng --</option>
                 <?php foreach ($phongCuaToi as $p): ?><option value="<?php echo (int) $p['MaPhong']; ?>" <?php echo (string) $p['MaPhong'] === $form['MaPhong'] ? 'selected' : ''; ?>><?php echo hhE($p['TenPhong']); ?></option><?php endforeach; ?></select>
                 <?php if (!$phongCuaToi): ?><span class="hh-help">Bạn chưa có hợp đồng thuê phòng nên chỉ có thể đánh giá dịch vụ.</span><?php endif; ?></div>
             <div class="hh-field full"><label>Số sao *</label>
@@ -77,8 +77,4 @@ hhErrors($errors);
         <?php foreach ($mine as $d): ?><div style="padding:10px 0;border-top:1px solid #edf0f3"><?php echo hhSao((float) $d['SoSao']); ?> <strong style="font-size:13px"><?php echo $d['MaPhong'] ? 'Phòng ' . hhE($d['TenPhong']) : 'Dịch vụ'; ?></strong>
             <span class="hh-sub" style="display:inline"><?php echo hhDate($d['NgayDanhGia']); ?></span><div class="hh-text"><?php echo hhE($d['NoiDung']); ?></div></div><?php endforeach; ?></div>
 </div></div>
-<script>
-const loai = document.getElementById('loai'), box = document.getElementById('phong-box');
-function t() { box.style.display = loai.value === 'Phong' ? '' : 'none'; } loai.addEventListener('change', t); t();
-</script>
 <?php hhKhachFooter();

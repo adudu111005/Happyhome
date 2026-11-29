@@ -6,18 +6,6 @@ $maCongViec = (int) ($_GET["id"] ?? 0);
 $message = "";
 $error = "";
 
-foreach ([
-    "GhiChu" => "TEXT NULL",
-    "KetQua" => "TEXT NULL",
-    "MucDoUuTien" => "VARCHAR(20) NULL",
-] as $column => $definition) {
-    $safeColumn = $conn->real_escape_string($column);
-    $exists = $conn->query("SHOW COLUMNS FROM congviec LIKE '$safeColumn'");
-    if ($exists && $exists->num_rows === 0) {
-        $conn->query("ALTER TABLE congviec ADD COLUMN `$column` $definition");
-    }
-}
-
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $trangThai = $_POST["trang_thai"] ?? "";
     $ghiChu = trim($_POST["ghi_chu"] ?? "");
@@ -84,23 +72,6 @@ hienThiKhungNhanVien("Chi tiết công việc", "tasks");
             <div class="detail-item"><span>Bộ phận</span><strong><?php echo $nhanVien["LoaiNhanVien"] === "KyThuat" ? "Nhân viên kỹ thuật" : "Nhân viên vệ sinh"; ?></strong></div>
         </div>
 
-        <?php if ($nhanVien["LoaiNhanVien"] === "KyThuat"): ?>
-            <hr style="border:0;border-top:1px solid #eef2f7;margin:20px 0">
-            <h3>Thông tin kỹ thuật</h3>
-            <div class="detail-list" style="margin-top:14px">
-                <div class="detail-item"><span>Sự cố / thiết bị</span><strong><?php echo htmlspecialchars($task["MoTa"] ?: "Chưa có thông tin"); ?></strong></div>
-                <div class="detail-item"><span>Phương án sửa chữa</span><strong>Kiểm tra thiết bị, ghi nhận nguyên nhân và xác nhận kết quả sau khi xử lý.</strong></div>
-            </div>
-        <?php else: ?>
-            <hr style="border:0;border-top:1px solid #eef2f7;margin:20px 0">
-            <h3>Checklist vệ sinh</h3>
-            <div class="checklist" id="cleaningChecklist">
-                <label><input type="checkbox"> Lau dọn sàn và các bề mặt</label>
-                <label><input type="checkbox"> Vệ sinh nhà tắm và nhà vệ sinh</label>
-                <label><input type="checkbox"> Kiểm tra và thu gom rác</label>
-                <label><input type="checkbox"> Bố trí khu vực gọn gàng</label>
-            </div>
-        <?php endif; ?>
     </div>
 
     <div class="panel">
@@ -134,14 +105,4 @@ hienThiKhungNhanVien("Chi tiết công việc", "tasks");
         <?php endif; ?>
     </div>
 </div>
-<script>
-const checklist = document.getElementById("cleaningChecklist");
-if (checklist) {
-    checklist.addEventListener("change", () => {
-        const items = checklist.querySelectorAll('input[type="checkbox"]');
-        const done = [...items].filter(item => item.checked).length;
-        document.querySelector('[name="ket_qua"]').value = "Checklist vệ sinh: " + done + "/" + items.length + " hạng mục đã hoàn thành.";
-    });
-}
-</script>
 <?php hienThiDongKhungNhanVien(); ?>

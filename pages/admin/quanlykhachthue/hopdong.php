@@ -29,8 +29,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($form['NgayKetThuc'] !== '' && (!hhValidDate($form['NgayKetThuc']) || $form['NgayKetThuc'] <= $form['NgayBatDau'])) {
             $errors[] = 'Ngày kết thúc phải sau ngày bắt đầu.';
         }
-        if ($gia <= 0) { $errors[] = 'Giá thuê phải lớn hơn 0.'; }
-        if ($coc < 0) { $errors[] = 'Tiền cọc không được âm.'; }
+        if (!is_numeric($form['GiaThue']) || $gia <= 0) { $errors[] = 'Giá thuê phải là số lớn hơn 0.'; }
+        if (($form['TienCoc'] !== '' && !is_numeric($form['TienCoc'])) || $coc < 0) {
+            $errors[] = 'Tiền cọc phải là số không âm.';
+        }
 
         if (!$errors) {
             $stmt = $conn->prepare('SELECT TrangThai, TenPhong FROM phong WHERE MaPhong = ?');
@@ -92,29 +94,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // ---------- Dữ liệu danh sách ----------
 $q = hhGet('q');
-$st = hhGet('status', 'all');
-if ($st !== 'all' && !isset(HH_HD_LABEL[$st])) { $st = 'all'; }
-$page = max(1, hhInt(hhGet('page', '1')));
-$pageSize = 10;
 $like = '%' . $q . '%';
-$where = "WHERE (? = '' OR kt.HoTen LIKE ? OR p.TenPhong LIKE ?) AND (? = 'all' OR hd.TrangThai = ?)";
-
-$stmt = $conn->prepare("SELECT COUNT(*) AS n FROM hopdong hd JOIN khachthue kt ON kt.MaKhachThue = hd.MaKhachThue JOIN phong p ON p.MaPhong = hd.MaPhong $where");
-$stmt->bind_param('sssss', $q, $like, $like, $st, $st);
-$stmt->execute();
-$total = (int) $stmt->get_result()->fetch_assoc()['n'];
-$stmt->close();
-$totalPages = max(1, (int) ceil($total / $pageSize));
-$page = min($page, $totalPages);
-$offset = ($page - 1) * $pageSize;
-
-$stmt = $conn->prepare("SELECT hd.*, kt.HoTen, p.TenPhong FROM hopdong hd JOIN khachthue kt ON kt.MaKhachThue = hd.MaKhachThue JOIN phong p ON p.MaPhong = hd.MaPhong $where ORDER BY hd.MaHopDong DESC LIMIT ? OFFSET ?");
-$stmt->bind_param('sssssii', $q, $like, $like, $st, $st, $pageSize, $offset);
+$stmt = $conn->prepare(
+    "SELECT hd.*, kt.HoTen, p.TenPhong
+     FROM hopdong hd
+     JOIN khachthue kt ON kt.MaKhachThue = hd.MaKhachThue
+     JOIN phong p ON p.MaPhong = hd.MaPhong
+     WHERE (? = '' OR kt.HoTen LIKE ? OR p.TenPhong LIKE ?)
+     ORDER BY hd.MaHopDong DESC"
+);
+$stmt->bind_param('sss', $q, $like, $like);
 $stmt->execute();
 $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 $stmt->close();
-
-$stats = $conn->query("SELECT COUNT(*) AS Tong, SUM(TrangThai='HieuLuc') AS HieuLuc, SUM(TrangThai='HetHan') AS HetHan, SUM(TrangThai='DaHuy') AS DaHuy FROM hopdong")->fetch_assoc();
 
 hhAdminHeader('Hợp đồng', 'Lập và theo dõi hợp đồng thuê phòng', 'Hợp đồng');
 
@@ -133,21 +125,16 @@ if ($action === 'create') {
                     <?php foreach ($tenants as $t): ?><option value="<?php echo (int) $t['MaKhachThue']; ?>" <?php echo (string) $t['MaKhachThue'] === $form['MaKhachThue'] ? 'selected' : ''; ?>><?php echo hhE($t['HoTen'] . ' - CCCD ' . $t['CCCD']); ?></option><?php endforeach; ?>
                 </select></div>
             <div class="hh-field"><label>Phòng (chỉ hiện phòng trống) *</label>
-                <select name="MaPhong" id="room" required><option value="">-- Chọn phòng --</option>
-                    <?php foreach ($rooms as $r): ?><option data-price="<?php echo (float) $r['GiaThue']; ?>" value="<?php echo (int) $r['MaPhong']; ?>" <?php echo (string) $r['MaPhong'] === $form['MaPhong'] ? 'selected' : ''; ?>><?php echo hhE($r['TenPhong'] . ' - ' . hhMoney($r['GiaThue'])); ?></option><?php endforeach; ?>
+                <select name="MaPhong" required><option value="">-- Chọn phòng --</option>
+                    <?php foreach ($rooms as $r): ?><option value="<?php echo (int) $r['MaPhong']; ?>" <?php echo (string) $r['MaPhong'] === $form['MaPhong'] ? 'selected' : ''; ?>><?php echo hhE($r['TenPhong'] . ' - ' . hhMoney($r['GiaThue'])); ?></option><?php endforeach; ?>
                 </select></div>
             <div class="hh-field"><label>Ngày bắt đầu *</label><input type="date" name="NgayBatDau" value="<?php echo hhE($form['NgayBatDau']); ?>" required></div>
             <div class="hh-field"><label>Ngày kết thúc</label><input type="date" name="NgayKetThuc" value="<?php echo hhE($form['NgayKetThuc']); ?>"><span class="hh-help">Để trống nếu chưa xác định thời hạn.</span></div>
-            <div class="hh-field"><label>Giá thuê / tháng (đ) *</label><input type="number" min="1" step="1000" name="GiaThue" id="price" value="<?php echo hhE($form['GiaThue']); ?>" required></div>
+            <div class="hh-field"><label>Giá thuê / tháng (đ) *</label><input type="number" min="1" step="1000" name="GiaThue" value="<?php echo hhE($form['GiaThue']); ?>" required><span class="hh-help">Nhập mức giá đã thỏa thuận với khách thuê.</span></div>
             <div class="hh-field"><label>Tiền cọc (đ)</label><input type="number" min="0" step="1000" name="TienCoc" value="<?php echo hhE($form['TienCoc']); ?>"></div>
             <div class="hh-form-actions"><button class="hh-btn" type="submit">Lưu hợp đồng</button><a class="hh-btn secondary" href="<?php echo $self; ?>">Hủy</a></div>
         </form>
     </div>
-    <script>
-    const room = document.getElementById('room'), price = document.getElementById('price');
-    function fillPrice() { const o = room.options[room.selectedIndex]; if (o && o.dataset.price && !price.value) price.value = o.dataset.price; }
-    room.addEventListener('change', () => { price.value = ''; fillPrice(); }); fillPrice();
-    </script>
     <?php
     hhAdminFooter();
     exit();
@@ -156,19 +143,11 @@ if ($action === 'create') {
 <div class="hh-heading"><div><h1>Danh sách hợp đồng</h1><p>Mỗi hợp đồng gắn một khách thuê với một phòng.</p></div>
     <a class="hh-btn" href="<?php echo $self; ?>?action=create">＋ Lập hợp đồng</a></div>
 <?php hhErrors($errors); ?>
-<div class="hh-stats">
-    <div class="hh-stat"><div class="hh-stat-label">Tổng hợp đồng</div><div class="hh-stat-value"><?php echo (int) $stats['Tong']; ?></div></div>
-    <div class="hh-stat"><div class="hh-stat-label">Đang hiệu lực</div><div class="hh-stat-value"><?php echo (int) $stats['HieuLuc']; ?></div></div>
-    <div class="hh-stat"><div class="hh-stat-label">Hết hạn</div><div class="hh-stat-value"><?php echo (int) $stats['HetHan']; ?></div></div>
-    <div class="hh-stat"><div class="hh-stat-label">Đã hủy</div><div class="hh-stat-value"><?php echo (int) $stats['DaHuy']; ?></div></div>
-</div>
 <div class="hh-toolbar"><h2>Tất cả hợp đồng</h2>
     <form class="hh-filters" method="get">
         <input type="search" name="q" value="<?php echo hhE($q); ?>" placeholder="Tìm khách thuê, phòng">
-        <select name="status"><option value="all">Tất cả trạng thái</option>
-            <?php foreach (HH_HD_LABEL as $k => $v): ?><option value="<?php echo $k; ?>" <?php echo $st === $k ? 'selected' : ''; ?>><?php echo $v; ?></option><?php endforeach; ?></select>
         <button type="submit">Tìm kiếm</button>
-        <?php if ($q !== '' || $st !== 'all'): ?><a class="hh-reset" href="<?php echo $self; ?>">Đặt lại</a><?php endif; ?>
+        <?php if ($q !== ''): ?><a class="hh-reset" href="<?php echo $self; ?>">Xóa tìm kiếm</a><?php endif; ?>
     </form></div>
 <div class="hh-table-wrap">
 <?php if (!$rows): ?><div class="hh-empty">Chưa có hợp đồng phù hợp.</div><?php else: ?>
@@ -182,9 +161,8 @@ if ($action === 'create') {
     <td><?php echo hhBadge(HH_HD_LABEL[$r['TrangThai']] ?? $r['TrangThai'], HH_HD_CLASS[$r['TrangThai']] ?? 'gray'); ?></td>
     <td><div class="hh-actions">
         <?php if (in_array($r['TrangThai'], array('HieuLuc', 'ChoDuyet'), true)): ?>
-            <form method="post" onsubmit="return confirm('Kết thúc hợp đồng này? Phòng sẽ được chuyển về trống.');"><?php echo hhCsrfField(); ?><input type="hidden" name="action" value="end"><input type="hidden" name="id" value="<?php echo (int) $r['MaHopDong']; ?>"><button>Kết thúc</button></form>
-            <form method="post" onsubmit="return confirm('Hủy hợp đồng này?');"><?php echo hhCsrfField(); ?><input type="hidden" name="action" value="cancel"><input type="hidden" name="id" value="<?php echo (int) $r['MaHopDong']; ?>"><button class="hh-danger-link">Hủy</button></form>
+            <form method="post" data-confirm="Kết thúc hợp đồng này? Phòng sẽ được chuyển về trống."><?php echo hhCsrfField(); ?><input type="hidden" name="action" value="end"><input type="hidden" name="id" value="<?php echo (int) $r['MaHopDong']; ?>"><button>Kết thúc</button></form>
+            <form method="post" data-confirm="Hủy hợp đồng này?"><?php echo hhCsrfField(); ?><input type="hidden" name="action" value="cancel"><input type="hidden" name="id" value="<?php echo (int) $r['MaHopDong']; ?>"><button class="hh-danger-link">Hủy</button></form>
         <?php else: ?>—<?php endif; ?></div></td></tr>
 <?php endforeach; ?></tbody></table><?php endif; ?></div>
-<?php echo hhPagination($page, $totalPages, array('q' => $q, 'status' => $st)); ?>
 <?php hhAdminFooter();

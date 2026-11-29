@@ -193,7 +193,7 @@ $statusLocked = $action === 'edit' && $hasActiveContract;
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo $escape($pageTitle); ?> - HappyHome</title>
-    <link rel="stylesheet" href="/HappyHome/assets/css/dashboard.css">
+    <link rel="stylesheet" href="/HappyHome/assets/css/app.css">
     <style><?php echo $roomCss; ?> .room-content { max-width: 900px; margin: 0 auto; }</style>
 </head>
 <body>

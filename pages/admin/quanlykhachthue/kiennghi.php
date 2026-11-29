@@ -7,7 +7,7 @@ $id = hhInt(hhGet('id'));
 $errors = array();
 
 $loadKn = function (int $knId) use ($conn) {
-    $stmt = $conn->prepare('SELECT k.*, kt.HoTen, kt.CCCD, p.TenPhong, nv.HoTen AS TenNV, nv.LoaiNhanVien,
+    $stmt = $conn->prepare('SELECT k.*, kt.HoTen, kt.CCCD, p.TenPhong, nv.HoTen AS TenNV,
             cv.TrangThai AS TrangThaiCV, cv.DaXacNhan AS CVXacNhan
         FROM kiennghi k JOIN khachthue kt ON kt.MaKhachThue = k.MaKhachThue
         LEFT JOIN phong p ON p.MaPhong = k.MaPhong LEFT JOIN nhanvien nv ON nv.MaNhanVien = k.MaNhanVien
@@ -88,7 +88,6 @@ if ($id) {
         exit();
     }
     $staff = hhNhanVienHoatDong($conn);
-    $staffJson = json_encode(array_map(function ($n) { return array('id' => (int) $n['MaNhanVien'], 'name' => $n['HoTen'], 'type' => $n['LoaiNhanVien']); }, $staff), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
     $closed = in_array($kn['TrangThai'], array('DaXuLy', 'TuChoi'), true);
     $coCV = !empty($kn['MaCongViec']) && in_array($kn['TrangThaiCV'], array('ChoXuLy', 'DangXuLy', 'HoanThanh'), true);
     ?>
@@ -103,7 +102,6 @@ if ($id) {
                 <div><span>Ngày gửi</span><strong><?php echo hhDate($kn['NgayGui'], 'd/m/Y H:i'); ?></strong></div>
             </div>
             <div class="hh-text"><?php echo hhE($kn['NoiDung']); ?></div>
-            <?php if ($kn['HinhAnh']): ?><p style="margin-top:14px"><a href="/HappyHome/uploads/kiennghi/<?php echo hhE($kn['HinhAnh']); ?>" target="_blank"><img src="/HappyHome/uploads/kiennghi/<?php echo hhE($kn['HinhAnh']); ?>" alt="Hình đính kèm" style="max-width:100%;max-height:320px;border-radius:6px;border:1px solid #e3e8ee"></a></p><?php endif; ?>
         </div>
         <div class="hh-card"><h3>Tiến trình xử lý</h3><ul class="hh-timeline">
             <li>Khách thuê gửi phản hồi<small><?php echo hhDate($kn['NgayGui'], 'd/m/Y H:i'); ?></small></li>
@@ -120,9 +118,10 @@ if ($id) {
         <?php if (!$closed && !$coCV): ?>
         <div class="hh-card"><h3>Phân công xử lý</h3>
             <form method="post" class="hh-form" style="grid-template-columns:1fr"><?php echo hhCsrfField(); ?><input type="hidden" name="action" value="assign"><input type="hidden" name="id" value="<?php echo $id; ?>">
-                <div class="hh-field"><label>Bộ phận *</label><select name="BoPhan" id="BoPhan" required><option value="">-- Chọn --</option>
+                <div class="hh-field"><label>Bộ phận *</label><select name="BoPhan" required><option value="">-- Chọn --</option>
                     <?php foreach (HH_BOPHAN as $k => $v): ?><option value="<?php echo $k; ?>" <?php echo ($kn['Loai'] === 'SuCo' && $k === 'KyThuat') ? 'selected' : ''; ?>><?php echo $v; ?></option><?php endforeach; ?></select></div>
-                <div class="hh-field"><label>Nhân viên *</label><select name="MaNhanVien" id="MaNhanVien" required><option value="">-- Chọn nhân viên --</option></select></div>
+                <div class="hh-field"><label>Nhân viên *</label><select name="MaNhanVien" required><option value="">-- Chọn nhân viên --</option>
+                    <?php foreach ($staff as $employee): ?><option value="<?php echo (int) $employee['MaNhanVien']; ?>"><?php echo hhE($employee['HoTen'] . ' (' . HH_BOPHAN[$employee['LoaiNhanVien']] . ')'); ?></option><?php endforeach; ?></select></div>
                 <div class="hh-field"><label>Hạn xử lý</label><input type="datetime-local" name="Han"></div>
                 <div class="hh-field"><label>Ưu tiên</label><select name="UuTien"><?php foreach (HH_UT_LIST as $u): ?><option <?php echo $u === ($kn['Loai'] === 'SuCo' ? 'Cao' : 'Bình thường') ? 'selected' : ''; ?>><?php echo $u; ?></option><?php endforeach; ?></select></div>
                 <div class="hh-form-actions"><button class="hh-btn" type="submit">Phân công &amp; tạo công việc</button></div></form></div>
@@ -135,17 +134,8 @@ if ($id) {
                 <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
                     <button class="hh-btn" name="action" value="reply">Gửi phản hồi</button>
                     <?php if (!$closed): ?><button class="hh-btn success" name="action" value="resolve">Đã xử lý</button>
-                    <button class="hh-btn danger" name="action" value="reject" onclick="return confirm('Từ chối phản hồi này? Nội dung ở trên sẽ là lý do gửi khách thuê.');">Từ chối</button><?php endif; ?></div></form></div>
+                    <button class="hh-btn danger" name="action" value="reject">Từ chối</button><?php endif; ?></div></form></div>
     </div></div>
-    <script>
-    (function () {
-        const staff = <?php echo $staffJson; ?>, bp = document.getElementById('BoPhan'), nv = document.getElementById('MaNhanVien');
-        if (!bp || !nv) return;
-        function render() { nv.innerHTML = '<option value="">-- Chọn nhân viên --</option>';
-            staff.filter(s => s.type === bp.value).forEach(s => { const o = document.createElement('option'); o.value = s.id; o.textContent = s.name; nv.appendChild(o); }); }
-        bp.addEventListener('change', render); render();
-    })();
-    </script>
     <?php
     hhAdminFooter();
     exit();
@@ -153,49 +143,29 @@ if ($id) {
 
 /* =================== DANH SÁCH =================== */
 $q = hhGet('q');
-$st = hhGet('status', 'all');
-if ($st !== 'all' && !isset(HH_KN_LABEL[$st])) { $st = 'all'; }
-$loai = hhGet('loai', 'all');
-if ($loai !== 'all' && !isset(HH_KN_LOAI[$loai])) { $loai = 'all'; }
-$page = max(1, hhInt(hhGet('page', '1')));
-$pageSize = 10;
 $like = '%' . $q . '%';
-$where = "WHERE (? = '' OR k.TieuDe LIKE ? OR kt.HoTen LIKE ? OR p.TenPhong LIKE ?) AND (? = 'all' OR k.TrangThai = ?) AND (? = 'all' OR k.Loai = ?)";
-$fromSql = 'FROM kiennghi k JOIN khachthue kt ON kt.MaKhachThue = k.MaKhachThue LEFT JOIN phong p ON p.MaPhong = k.MaPhong LEFT JOIN nhanvien nv ON nv.MaNhanVien = k.MaNhanVien';
-
-$stmt = $conn->prepare("SELECT COUNT(*) AS n $fromSql $where");
-$stmt->bind_param('ssssssss', $q, $like, $like, $like, $st, $st, $loai, $loai);
-$stmt->execute();
-$total = (int) $stmt->get_result()->fetch_assoc()['n'];
-$stmt->close();
-$totalPages = max(1, (int) ceil($total / $pageSize));
-$page = min($page, $totalPages);
-$offset = ($page - 1) * $pageSize;
-$stmt = $conn->prepare("SELECT k.*, kt.HoTen, p.TenPhong, nv.HoTen AS TenNV $fromSql $where ORDER BY (k.TrangThai = 'ChoXuLy') DESC, k.NgayGui DESC LIMIT ? OFFSET ?");
-$stmt->bind_param('ssssssssii', $q, $like, $like, $like, $st, $st, $loai, $loai, $pageSize, $offset);
+$stmt = $conn->prepare(
+    "SELECT k.*, kt.HoTen, p.TenPhong, nv.HoTen AS TenNV
+     FROM kiennghi k
+     JOIN khachthue kt ON kt.MaKhachThue = k.MaKhachThue
+     LEFT JOIN phong p ON p.MaPhong = k.MaPhong
+     LEFT JOIN nhanvien nv ON nv.MaNhanVien = k.MaNhanVien
+     WHERE (? = '' OR k.TieuDe LIKE ? OR kt.HoTen LIKE ? OR p.TenPhong LIKE ?)
+     ORDER BY (k.TrangThai = 'ChoXuLy') DESC, k.NgayGui DESC"
+);
+$stmt->bind_param('ssss', $q, $like, $like, $like);
 $stmt->execute();
 $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 $stmt->close();
-$s = $conn->query("SELECT COUNT(*) AS Tong, SUM(TrangThai='ChoXuLy') AS Cho, SUM(TrangThai='DangXuLy') AS Dang, SUM(TrangThai='DaXuLy') AS Xong FROM kiennghi")->fetch_assoc();
-$dg = $conn->query('SELECT COUNT(*) AS n, COALESCE(AVG(SoSao),0) AS tb FROM danhgia')->fetch_assoc();
 
 hhAdminHeader('Kiến nghị', 'Tiếp nhận và xử lý phản hồi của khách thuê', 'Kiến nghị');
 ?>
 <div class="hh-heading"><div><h1>Kiến nghị &amp; báo sự cố</h1><p>Tiếp nhận phản hồi, phân công nhân viên xử lý và phản hồi lại khách thuê.</p></div></div>
-<div class="hh-stats">
-    <div class="hh-stat"><div class="hh-stat-label">Tổng phản hồi</div><div class="hh-stat-value"><?php echo (int) $s['Tong']; ?></div></div>
-    <div class="hh-stat"><div class="hh-stat-label">Chờ tiếp nhận</div><div class="hh-stat-value red"><?php echo (int) $s['Cho']; ?></div></div>
-    <div class="hh-stat"><div class="hh-stat-label">Đang xử lý</div><div class="hh-stat-value"><?php echo (int) $s['Dang']; ?></div></div>
-    <div class="hh-stat"><div class="hh-stat-label">Đã xử lý</div><div class="hh-stat-value"><?php echo (int) $s['Xong']; ?></div></div>
-    <div class="hh-stat"><div class="hh-stat-label">Đánh giá TB (<?php echo (int) $dg['n']; ?> lượt)</div><div class="hh-stat-value"><?php echo $dg['n'] ? number_format((float) $dg['tb'], 1) . ' ★' : '—'; ?></div></div>
-</div>
 <div class="hh-toolbar"><h2>Danh sách phản hồi</h2>
     <form class="hh-filters" method="get">
         <input type="search" name="q" value="<?php echo hhE($q); ?>" placeholder="Tìm tiêu đề, khách thuê, phòng">
-        <select name="loai"><option value="all">Tất cả loại</option><?php foreach (HH_KN_LOAI as $k => $v): ?><option value="<?php echo $k; ?>" <?php echo $loai === $k ? 'selected' : ''; ?>><?php echo $v; ?></option><?php endforeach; ?></select>
-        <select name="status"><option value="all">Tất cả trạng thái</option><?php foreach (HH_KN_LABEL as $k => $v): ?><option value="<?php echo $k; ?>" <?php echo $st === $k ? 'selected' : ''; ?>><?php echo $v; ?></option><?php endforeach; ?></select>
-        <button type="submit">Lọc</button>
-        <?php if ($q !== '' || $st !== 'all' || $loai !== 'all'): ?><a class="hh-reset" href="<?php echo $self; ?>">Đặt lại</a><?php endif; ?>
+        <button type="submit">Tìm kiếm</button>
+        <?php if ($q !== ''): ?><a class="hh-reset" href="<?php echo $self; ?>">Xóa tìm kiếm</a><?php endif; ?>
     </form></div>
 <div class="hh-table-wrap">
 <?php if (!$rows): ?><div class="hh-empty">Chưa có phản hồi nào.</div><?php else: ?>
@@ -208,5 +178,4 @@ hhAdminHeader('Kiến nghị', 'Tiếp nhận và xử lý phản hồi của kh
     <td><?php echo hhBadge(HH_KN_LABEL[$r['TrangThai']] ?? $r['TrangThai'], HH_KN_CLASS[$r['TrangThai']] ?? 'gray'); ?></td>
     <td><div class="hh-actions"><a href="<?php echo $self; ?>?id=<?php echo (int) $r['MaKienNghi']; ?>"><?php echo $r['TrangThai'] === 'ChoXuLy' ? 'Tiếp nhận' : 'Xem'; ?></a></div></td></tr>
 <?php endforeach; ?></tbody></table><?php endif; ?></div>
-<?php echo hhPagination($page, $totalPages, array('q' => $q, 'status' => $st, 'loai' => $loai));
-hhAdminFooter();
+<?php hhAdminFooter(); ?>

@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__ . '/../includes/auth.php';
 
 // Xóa toàn bộ dữ liệu phiên đăng nhập
 $_SESSION = [];

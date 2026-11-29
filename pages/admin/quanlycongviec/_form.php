@@ -7,12 +7,12 @@
     <div class="hh-field full"><label>Tên công việc *</label><input type="text" name="TenCongViec" maxlength="150" value="<?php echo hhE($form['TenCongViec']); ?>" required></div>
     <div class="hh-field full"><label>Mô tả</label><textarea name="MoTa"><?php echo hhE($form['MoTa']); ?></textarea></div>
     <div class="hh-field"><label>Bộ phận *</label>
-        <select name="BoPhan" id="BoPhan" required><option value="">-- Chọn bộ phận --</option>
+        <select name="BoPhan" required><option value="">-- Chọn bộ phận --</option>
             <?php foreach (HH_BOPHAN as $k => $v): ?><option value="<?php echo $k; ?>" <?php echo $form['BoPhan'] === $k ? 'selected' : ''; ?>><?php echo $v; ?></option><?php endforeach; ?></select></div>
     <div class="hh-field"><label>Nhân viên phụ trách *</label>
-        <select name="MaNhanVien" id="MaNhanVien" data-initial="<?php echo hhE($form['MaNhanVien']); ?>" required><option value="">-- Chọn nhân viên --</option>
-            <?php foreach ($staff as $n): if ($n['LoaiNhanVien'] !== $form['BoPhan']) { continue; } ?><option value="<?php echo (int) $n['MaNhanVien']; ?>" <?php echo (string) $n['MaNhanVien'] === $form['MaNhanVien'] ? 'selected' : ''; ?>><?php echo hhE($n['HoTen']); ?></option><?php endforeach; ?></select>
-        <span class="hh-help">Chỉ hiện nhân viên đang hoạt động thuộc bộ phận đã chọn.</span></div>
+        <select name="MaNhanVien" required><option value="">-- Chọn nhân viên --</option>
+            <?php foreach ($staff as $n): ?><option value="<?php echo (int) $n['MaNhanVien']; ?>" <?php echo (string) $n['MaNhanVien'] === $form['MaNhanVien'] ? 'selected' : ''; ?>><?php echo hhE($n['HoTen'] . ' (' . HH_BOPHAN[$n['LoaiNhanVien']] . ')'); ?></option><?php endforeach; ?></select>
+        <span class="hh-help">Chọn nhân viên đúng bộ phận đã chọn.</span></div>
     <div class="hh-field"><label>Phòng liên quan</label>
         <select name="MaPhong"><option value="">Khu vực chung</option>
             <?php foreach ($rooms as $r): ?><option value="<?php echo (int) $r['MaPhong']; ?>" <?php echo (string) $r['MaPhong'] === $form['MaPhong'] ? 'selected' : ''; ?>><?php echo hhE($r['TenPhong']); ?></option><?php endforeach; ?></select></div>

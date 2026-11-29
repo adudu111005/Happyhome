@@ -1,42 +1,25 @@
 <?php
 require_once __DIR__ . '/../../includes/khachthue.php';
+require_once __DIR__ . '/../../includes/hoadon.php';
 
 $self = '/HappyHome/pages/khachthue/chitiethoadon.php';
 $id = hhInt(hhGet('id'));
-
-// Chỉ xem được hóa đơn thuộc hợp đồng của chính mình
-$loadInvoice = function (int $invId) use ($conn, $maKhachThue) {
-    $stmt = $conn->prepare('SELECT h.*, p.TenPhong FROM hoadon h JOIN hopdong hd ON hd.MaHopDong = h.MaHopDong
-        JOIN phong p ON p.MaPhong = hd.MaPhong WHERE h.MaHoaDon = ? AND hd.MaKhachThue = ?');
-    $stmt->bind_param('ii', $invId, $maKhachThue);
-    $stmt->execute();
-    $r = $stmt->get_result()->fetch_assoc();
-    $stmt->close();
-    return $r ?: null;
-};
-$tinhCho = function (int $invId) use ($conn) {
-    $stmt = $conn->prepare("SELECT COALESCE(SUM(SoTien),0) AS s FROM thanhtoan WHERE MaHoaDon = ? AND TrangThai = 'ChoXacNhan'");
-    $stmt->bind_param('i', $invId);
-    $stmt->execute();
-    $s = (float) $stmt->get_result()->fetch_assoc()['s'];
-    $stmt->close();
-    return $s;
-};
-
-$hdon = $loadInvoice($id);
+$hdon = hhHoaDonCuaKhach($conn, $id, $maKhachThue);
 
 // ---------- Gửi thông tin thanh toán ----------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $hdon) {
     $errors = array();
-    $soTien = (float) hhPost('so_tien');
+    $rawSoTien = hhPost('so_tien');
+    $soTien = (float) $rawSoTien;
     $pt = hhPost('phuong_thuc');
     $ghiChu = mb_substr(hhPost('ghi_chu'), 0, 255);
     $daThu = hhDaThu($conn, $id);
-    $dangCho = $tinhCho($id);
+    $dangCho = hhTongThanhToanCho($conn, $id);
     $conLai = (float) $hdon['TongTien'] - $daThu - $dangCho;
 
     if (!hhCheckCsrf()) { $errors[] = 'Phiên làm việc không hợp lệ. Vui lòng thử lại.'; }
     if (!isset(HH_PT_LABEL[$pt])) { $errors[] = 'Vui lòng chọn hình thức thanh toán.'; }
+    if (!is_numeric($rawSoTien)) { $errors[] = 'Số tiền phải là số hợp lệ.'; }
     if ((float) $hdon['TongTien'] - $daThu <= 0) { $errors[] = 'Hóa đơn này đã được thanh toán đủ.'; }
     elseif ($conLai <= 0) { $errors[] = 'Các khoản bạn đã gửi đang chờ quản lý xác nhận, chưa thể gửi thêm.'; }
     elseif ($soTien <= 0) { $errors[] = 'Số tiền phải lớn hơn 0.'; }
@@ -62,7 +45,7 @@ if (!$hdon) {
     exit();
 }
 $daThu = hhDaThu($conn, $id);
-$dangCho = $tinhCho($id);
+$dangCho = hhTongThanhToanCho($conn, $id);
 $conNo = max(0, (float) $hdon['TongTien'] - $daThu);
 $conLai = max(0, $conNo - $dangCho);
 $stmt = $conn->prepare('SELECT * FROM thanhtoan WHERE MaHoaDon = ? ORDER BY NgayThanhToan DESC, MaThanhToan DESC');
@@ -105,8 +88,8 @@ $quaHan = $conNo > 0 && $hdon['HanThanhToan'] && $hdon['HanThanhToan'] < date('Y
         <form method="post" class="hh-form" style="grid-template-columns:1fr"><?php echo hhCsrfField(); ?>
             <div class="hh-field"><label>Số tiền (đ) *</label><input type="number" name="so_tien" min="1" max="<?php echo (int) ceil($conLai); ?>" value="<?php echo (int) round($conLai); ?>" required>
                 <span class="hh-help">Có thể thanh toán một phần. Tối đa <?php echo hhMoney($conLai); ?>.</span></div>
-            <div class="hh-field"><label>Hình thức *</label><select name="phuong_thuc" id="pt"><?php foreach (HH_PT_LABEL as $k => $v): ?><option value="<?php echo $k; ?>"><?php echo $v; ?></option><?php endforeach; ?></select></div>
-            <div class="hh-field"><label id="ghichu-label">Ghi chú</label><input type="text" name="ghi_chu" maxlength="255" placeholder="Mã giao dịch / nội dung chuyển khoản"></div>
+            <div class="hh-field"><label>Hình thức *</label><select name="phuong_thuc"><?php foreach (HH_PT_LABEL as $k => $v): ?><option value="<?php echo $k; ?>"><?php echo $v; ?></option><?php endforeach; ?></select></div>
+            <div class="hh-field"><label>Ghi chú</label><input type="text" name="ghi_chu" maxlength="255" placeholder="Mã giao dịch / nội dung chuyển khoản"></div>
             <div class="hh-form-actions"><button class="hh-btn" type="submit">Gửi cho quản lý</button></div>
         </form>
         <p class="hh-note">Khoản thanh toán chỉ được tính vào hóa đơn sau khi quản lý xác nhận đã nhận tiền.</p>

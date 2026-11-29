@@ -2,33 +2,18 @@
 require_once __DIR__ . "/../../../includes/nhanvien.php";
 
 $maNhanVien = (int) $nhanVien["MaNhanVien"];
-$search = trim($_GET["q"] ?? "");
-$from = $_GET["tu_ngay"] ?? "";
-$to = $_GET["den_ngay"] ?? "";
-
-$sql = "SELECT cv.*, p.TenPhong
-        FROM congviec cv
-        LEFT JOIN phong p ON p.MaPhong = cv.MaPhong
-        WHERE cv.MaNhanVien = ? AND cv.TrangThai = 'HoanThanh'";
-$params = [$maNhanVien];
-$types = "i";
-if ($search !== "") {
-    $sql .= " AND (cv.TenCongViec LIKE ? OR cv.KetQua LIKE ? OR p.TenPhong LIKE ?)";
-    $types .= "sss";
-    $needle = "%" . $search . "%";
-    $params[] = $needle; $params[] = $needle; $params[] = $needle;
-}
-if ($from !== "") {
-    $sql .= " AND DATE(cv.NgayHoanThanh) >= ?";
-    $types .= "s"; $params[] = $from;
-}
-if ($to !== "") {
-    $sql .= " AND DATE(cv.NgayHoanThanh) <= ?";
-    $types .= "s"; $params[] = $to;
-}
-$sql .= " ORDER BY cv.NgayHoanThanh DESC";
-$stmt = $conn->prepare($sql);
-$stmt->bind_param($types, ...$params);
+$search = isset($_GET["q"]) && is_string($_GET["q"]) ? trim($_GET["q"]) : "";
+$like = "%" . $search . "%";
+$stmt = $conn->prepare(
+    "SELECT cv.*, p.TenPhong
+     FROM congviec cv
+     LEFT JOIN phong p ON p.MaPhong = cv.MaPhong
+     WHERE cv.MaNhanVien = ?
+       AND cv.TrangThai = 'HoanThanh'
+       AND (? = '' OR cv.TenCongViec LIKE ? OR cv.KetQua LIKE ? OR p.TenPhong LIKE ?)
+     ORDER BY cv.NgayHoanThanh DESC"
+);
+$stmt->bind_param("issss", $maNhanVien, $search, $like, $like, $like);
 $stmt->execute();
 $history = $stmt->get_result();
 
@@ -36,10 +21,9 @@ hienThiKhungNhanVien("Lịch sử công việc", "history");
 ?>
 <div class="panel">
     <form class="toolbar" method="get">
-        <input type="text" name="q" value="<?php echo htmlspecialchars($search); ?>" placeholder="Tìm công việc, phòng hoặc kết quả">
-        <input type="date" name="tu_ngay" value="<?php echo htmlspecialchars($from); ?>" aria-label="Từ ngày">
-        <input type="date" name="den_ngay" value="<?php echo htmlspecialchars($to); ?>" aria-label="Đến ngày">
+        <input type="search" name="q" value="<?php echo htmlspecialchars($search, ENT_QUOTES, "UTF-8"); ?>" placeholder="Tìm công việc, phòng hoặc kết quả">
         <button class="btn" type="submit">Tìm kiếm</button>
+        <?php if ($search !== ""): ?><a class="btn btn-secondary" href="lichsu.php">Xóa tìm kiếm</a><?php endif; ?>
     </form>
     <div class="table-wrap">
         <table>
